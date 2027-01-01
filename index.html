@@ -1,7 +1,8 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>MyDay</title><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png">
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#ecffb6">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#02060E">
+<link crossorigin rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;1,500&family=Be+Vietnam+Pro:wght@400;600;700&display=swap">
 <style>
 :root{--bg:#ecffb6;--hi:#d6fb00;--ink:#00545f}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 ui-rounded,-apple-system,sans-serif;padding:calc(env(safe-area-inset-top) + 12px) 14px 100px;max-width:520px;margin:auto}
@@ -19,6 +20,23 @@ nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--ink);pa
 nav button{flex:1;background:none;color:#fff}nav .on{background:var(--hi);color:var(--ink)}
 main.slide{animation:slide .25s}.on{animation:pop .25s}
 dialog{border:3px solid var(--ink);border-radius:16px;width:90%;color:var(--ink)}dialog label{display:block;margin:8px 0}
+
+/* Giao diện Vaporwave */
+:root{--bg:#02060E;--hi:#9303C5;--ink:#2A0140;--pur:#6B0291;--pink:#E9C6F5}
+body{background:linear-gradient(160deg,#02060E 20%,#2A0140 60%,#9303C5) fixed;color:#fff;font-family:'Be Vietnam Pro',-apple-system,sans-serif;font-weight:400;min-height:100vh}
+h1,h2{font-family:'Playfair Display',serif;font-weight:700;color:var(--pink);text-shadow:0 0 14px #9303C5}h1{font-size:44px}h2{font-size:27px}
+.note,.cap{font-family:'Playfair Display',serif;font-style:italic;font-size:17px;color:var(--pur)}.cap{color:var(--pink);text-align:center}
+.card{color:var(--ink)}.dark{background:var(--ink);color:#fff;border:1px solid var(--pink)}
+button{color:#fff}.card .ghost{color:var(--pur)}.ghost{color:var(--pink)}.alert{background:var(--pink);border-color:var(--hi)}
+.now{background:var(--pink)}
+select{font:inherit;width:100%;padding:9px;border:2px solid var(--pink);border-radius:10px;background:#fff;color:var(--ink)}
+nav button{padding:8px 2px;font-size:14px}
+input,textarea{font-family:'Be Vietnam Pro',sans-serif;border-color:var(--pink);color:var(--ink)}
+nav{background:#02060E}nav .on{background:linear-gradient(90deg,#6B0291,#9303C5);color:#fff}
+.ring{width:210px;height:210px;border-radius:50%;margin:10px auto;padding:14px;box-shadow:0 0 30px #9303C5}
+.ring div{height:100%;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring b{font:700 66px/1 'Playfair Display',serif}
+.pies{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;text-align:center;font-size:13px}.pie{width:80px;height:80px;border-radius:50%;margin:0 auto 4px;display:grid;place-items:center}.pie b{background:#fff;width:56px;height:56px;border-radius:50%;display:grid;place-items:center;font-size:15px}
 @keyframes pop{50%{transform:scale(1.2)}}@keyframes slide{from{opacity:0;transform:translateX(16px)}}@keyframes blink{50%{opacity:.2}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
@@ -30,20 +48,22 @@ dialog{border:3px solid var(--ink);border-radius:16px;width:90%;color:var(--ink)
 const KEY='myday';
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const def=()=>({routine:[['09:30','Cook'],['12:00','Leave home'],['12:45','Class (until 6:00 PM)'],['19:30','Teaching (until 9:00/9:30 PM)'],['21:30','Dinner & shower']].map(([time,title])=>({id:uid(),time,title})),
-habits:['English Listening','Read Substack Blog','15m Speaking w/ Gemini'].map((name,i)=>({id:'h'+i,name})),days:{},exams:[],subjects:[]});
+habits:['English Listening','Read Substack Blog','15m Speaking w/ Gemini'].map((name,i)=>({id:'h'+i,name})),days:{},exams:[],subjects:[],money:[]});
 let db=def(),tab='Today';
 try{db={...db,...JSON.parse(localStorage.getItem(KEY))}}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert('Could not save. Export a backup now.')}};
 // Ngày theo giờ máy: sang ngày mới là checklist tự trống, ngày cũ vẫn còn
 // Tự ghép YYYY-MM-DD, không phụ thuộc định dạng ngày của máy
 const today=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())};
-const day=()=>db.days[today()]||(db.days[today()]={done:{},note:''});
+const addBoxes=(d,n)=>{for(let i=0;i<n;i++)d.extra.push({id:uid(),text:''})};
+const day=()=>{const d=db.days[today()]||(db.days[today()]={done:{},note:''});d.extra=d.extra||[];d.notes=d.notes||{};if(!d.seeded){d.seeded=1;addBoxes(d,8)}return d};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const left=d=>Math.round((new Date(d+'T00:00')-new Date(today()+'T00:00'))/864e5);
 const btn=(label,act,cls='')=>`<button class="${cls}" data-a="${act}">${label}</button>`;
 const edit=(list,id)=>btn('Edit',`edit:${list}:${id}`,'ghost')+btn('Delete',`del:${list}:${id}`,'ghost');
 const STATUS={full:'Full Class',left:'Signed In & Left (Pickleball)',skip:'Skipped'};
 // Các ô nhập của từng loại
+const CATS=['Food','Groceries','Fun','Gifts','Health','Cosmetics','Other'];
 const FIELDS={routine:[['time','time'],['title','text']],habits:[['name','text']],
 exams:[['name','text'],['date','date'],['time','time'],['room','text']],subjects:[['name','text'],['schedule','text']]};
 
@@ -52,19 +72,36 @@ function banner(){ // băng rôn đếm ngược, đổi màu khi còn <= 5 ngà
  const e=db.exams.filter(x=>left(x.date)>=0).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))[0];
  if(!e)return '<div class="card dark">No upcoming exams. Add one in the Exams tab.</div>';
  const n=left(e.date);
- return `<div class="card ${n<=5?'alert':'dark'}"><b style="font-size:28px">${n?n+(n>1?' days':' day'):'Today'}</b><br>${n<=5?'Exam soon: ':''}${esc(e.name)}, ${esc(e.date)} ${esc(e.time)}</div>`;
+ const col=['#2A0140','#45015E','#5E027F','#77029F','#9303C5','#AD3BD4'][n]||'#E9C6F5';
+ const pct=Math.min(n,5)*20;
+ return `<div class="ring" style="background:conic-gradient(#9303C5 ${pct}%,#ffffff40 0)"><div style="background:${col};color:${n>5?'#2A0140':'#fff'}"><b>${n||'Today'}</b>${n?(n>1?'days left':'day left'):'Good luck!'}</div></div><div class="cap">${esc(e.name)}, ${esc(e.date)} ${esc(e.time)}</div>`;
+}
+// Một ô tích; tích xong thì hiện ô ghi chú ngay bên dưới
+function task(d,id,name,attr,tools){
+ return `<div class="card"><div class="row"><input type="checkbox" ${attr} ${d.done[id]?'checked':''}>${name===null?`<input class="grow" style="width:auto" data-x="${esc(id)}" placeholder="Write a task" value="${esc(d.extra.find(x=>x.id===id).text)}">`:`<span class="grow">${esc(name)}</span>`}${tools}</div>${d.done[id]?`<div class="note">What did you learn today?</div><textarea data-n="${esc(id)}">${esc(d.notes[id])}</textarea>`:''}</div>`;
+}
+let wk=0;
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+function weekly(spent,name,group,sum,vnd){
+ const d=new Date(today()+'T00:00');d.setDate(d.getDate()-(d.getDay()+6)%7-7*wk);
+ const from=iso(d);d.setDate(d.getDate()+6);const to=iso(d);
+ const list=spent.filter(x=>x.date>=from&&x.date<=to),total=sum(list),g=Object.entries(group(list)).sort((a,b)=>b[1]-a[1]);
+ const pct=v=>Math.round(v/total*100),top=g.filter(x=>x[1]===g[0]?.[1]).map(x=>x[0]).join(' & ');
+ return `<h2>Weekly summary</h2><div class="row">${btn('This week','week:0',wk?'ghost':'')}${btn('Last week','week:1',wk?'':'ghost')}</div><div class="card"><b>${from} to ${to}</b><br>Total spent: <b>${vnd(total)}</b>
+ ${total?`<p>Most spent on <b>${esc(top)}</b> (${pct(g[0][1])}%)</p><div class="pies">${g.map(([k,v])=>`<div><div class="pie" style="background:conic-gradient(#9303C5 ${v/total*100}%,#E9C6F5 0)"><b>${pct(v)}%</b></div>${esc(k)}<br>${vnd(v)}</div>`).join('')}</div>`:'<p>No expenses this week.</p>'}</div>`;
 }
 const VIEWS={
 Today(){
  const d=day(),now=new Date().toTimeString().slice(0,5),r=[...db.routine].sort((a,b)=>a.time.localeCompare(b.time));
  const cur=r.filter(x=>x.time<=now).pop();
- const all=db.habits.length&&db.habits.every(h=>d.done[h.id]);
+ const items=[...db.habits,...d.extra.filter(x=>x.text)],all=items.length&&items.every(h=>d.done[h.id]);
  const past=Object.keys(db.days).filter(k=>k<today()).sort().reverse().slice(0,14);
  return banner()+'<h2>Daily routine</h2>'+r.map(x=>`<div class="card row ${x===cur?'now':''}"><b>${esc(x.time)}</b><span class="grow">${esc(x.title)}</span>${edit('routine',x.id)}</div>`).join('')+btn('Add activity','edit:routine:')
- +'<h2>Evening checklist</h2>'+db.habits.map(h=>`<div class="card row"><label class="row grow"><input type="checkbox" data-h="${esc(h.id)}" ${d.done[h.id]?'checked':''}><span>${esc(h.name)}</span></label>${edit('habits',h.id)}</div>`).join('')
- +(all?'<div class="card alert on">🎉 All done. Great work today!</div>':'')+btn('Add item','edit:habits:')
- +`<p><input data-note placeholder="Other things to do today" value="${esc(d.note)}"></p>`
- +'<h2>History</h2>'+(past.map(k=>`<div class="card">${k}: ${db.habits.filter(h=>db.days[k].done[h.id]).length}/${db.habits.length} done ${esc(db.days[k].note)}</div>`).join('')||'<p>Past days will show here.</p>');
+ +'<h2>Evening checklist</h2>'+db.habits.map(h=>task(d,h.id,h.name,`data-h="${esc(h.id)}"`,edit('habits',h.id))).join('')
+ +d.extra.map(x=>task(d,x.id,null,`data-h="${esc(x.id)}"`,btn('Delete','xdel:'+esc(x.id),'ghost'))).join('')
+ +(all?'<div class="card alert on">🎉 All done. Great work today!</div>':'')+'<p>'+btn('Add 5 more boxes','xadd')+'</p>'+btn('Add daily item','edit:habits:')
+ +'<h2>History</h2>'+(past.map(k=>{const p=db.days[k],l=[...db.habits,...(p.extra||[]).filter(x=>x.text||p.done[x.id]).map(x=>({id:x.id,name:x.text}))];
+ return `<div class="card"><b>${esc(k)}</b>: ${l.filter(h=>p.done[h.id]).length}/${l.length} done ${esc(p.note)}${l.filter(h=>p.notes?.[h.id]).map(h=>`<div>${esc(h.name)}: ${esc(p.notes[h.id])}</div>`).join('')}</div>`}).join('')||'<p>Past days will show here.</p>');
 },
 Exams(){
  return banner()+[...db.exams].sort((a,b)=>a.date.localeCompare(b.date)).map(e=>`<div class="card"><b>${esc(e.name)}</b><br>${esc(e.date)} ${esc(e.time)} ${esc(e.room)}<div class="row">${btn('Add to Calendar','cal:'+esc(e.id))}${edit('exams',e.id)}</div></div>`).join('')+'<p>'+btn('Add exam','edit:exams:')+'</p>';
@@ -76,6 +113,18 @@ Classes(){
  Attendance for <input type="date" id="d-${id}" value="${today()}"><div class="row">${Object.entries(STATUS).map(([k,l])=>btn(l,`att:${id}:${k}`,s.att?.[today()]===k?'on':'ghost')).join('')}</div>
  <p>Full: <b>${c('full')}</b>, left early: <b>${c('left')}</b>, skipped: <b>${c('skip')}</b></p>
  ${Object.keys(s.att||{}).sort().reverse().map(k=>`<div class="row">${esc(k)}: ${STATUS[s.att[k]]||''} ${btn('Remove',`unatt:${id}:${esc(k)}`,'ghost')}</div>`).join('')}</div>`}).join('')+btn('Add subject','edit:subjects:');
+},
+Money(){
+ const t=today(),sum=a=>a.reduce((n,x)=>n+x.amount,0),vnd=n=>n.toLocaleString('en-US')+' ₫';
+ const mine=x=>x.date.slice(0,7)===t.slice(0,7),spent=db.money.filter(x=>!x.inc),month=spent.filter(mine),income=db.money.filter(x=>x.inc&&mine(x));
+ const name=x=>x.inc?'Money in':x.cat==='Other'&&x.other?x.other:x.cat;
+ const group=a=>a.reduce((o,x)=>(o[name(x)]=(o[name(x)]||0)+x.amount,o),Object.create(null));
+ const dates=[...new Set(db.money.map(x=>x.date))].sort().reverse();
+ return `<div class="card dark">Spent today: <b>${vnd(sum(spent.filter(x=>x.date===t)))}</b><br>Spent this month: <b>${vnd(sum(month))}</b><br>Money in this month: <b>${vnd(sum(income))}</b><br>Balance: <b>${vnd(sum(income)-sum(month))}</b></div>${weekly(spent,name,group,sum,vnd)}
+ <div class="card"><input type="date" id="mdate" value="${t}"><p><input id="amt" inputmode="decimal" placeholder="Amount (e.g. 50000 or 50k)"></p>
+ <select id="cat">${CATS.map(c=>`<option>${c}</option>`).join('')}</select><p><input id="other" placeholder="Name this category" hidden></p><p><input id="mnote" placeholder="Note"></p><div class="row">${btn('Add expense','spend')}${btn('Add money in','earn')}</div></div>
+ <h2>This month by category</h2>${Object.entries(group(month)).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="card row"><span class="grow">${esc(k)}</span><b>${vnd(v)}</b></div>`).join('')||'<p>Nothing yet.</p>'}
+ <h2>Daily log</h2>${dates.map(d=>{const a=db.money.filter(x=>x.date===d);return `<div class="card"><div class="row"><b class="grow">${esc(d)}</b><b>Spent ${vnd(sum(a.filter(x=>!x.inc)))}</b></div>${a.map(x=>`<div class="row"><span class="grow">${esc(name(x))}${x.note?': '+esc(x.note):''}</span>${x.inc?'+':''}${vnd(x.amount)}${btn('Delete','del:money:'+esc(x.id),'ghost')}</div>`).join('')}</div>`}).join('')}`;
 },
 Data(){
  return `<div class="card">Your data stays on this phone. Export a backup often.</div><p class="row">${btn('Export Backup','export')}${btn('Import JSON','import')}${btn('Copy JSON Template','template')}</p>`;
@@ -115,7 +164,8 @@ function merge(src){
   if(old){Object.assign(old,rest);if(att)old.att={...old.att,...att}}
   else db[list].push({time:'08:00',...rest,id:uid(),att:att||{}});
  }
- for(const [k,v] of Object.entries(src.days||{}))if(!db.days[k])db.days[k]={done:v.done||{},note:v.note||''};
+ for(const m of src.money||[])if(typeof m.date==='string'&&m.amount>0&&!db.money.some(o=>o.id===m.id))db.money.push({...m,amount:Number(m.amount)});
+ for(const [k,v] of Object.entries(src.days||{}))if(!db.days[k])db.days[k]={done:v.done||{},note:v.note||'',extra:v.extra||[],notes:v.notes||{}};
 }
 file.onchange=async()=>{const before=JSON.stringify(db);
  try{merge(JSON.parse(await file.files[0].text()));save();alert('Imported.')}
@@ -126,6 +176,14 @@ file.onchange=async()=>{const before=JSON.stringify(db);
 document.onclick=ev=>{
  const b=ev.target.closest('[data-a]');if(!b)return;
  const [a,x,y]=b.dataset.a.split(':');
+ if(a==='week'){wk=+x;return render()}
+ if(a==='spend'||a==='earn'){const raw=amt.value.trim().toLowerCase(),k=raw.endsWith('k');
+  // "50k" = 50000, "50.000" = 50000
+  const n=k?Math.round(parseFloat(raw.replace(',','.'))*1000):Number(raw.replace(/[.,\s₫đ]/g,''));
+  if(!(n>0)||!mdate.value)return alert('Enter a date and a valid amount.');
+  db.money.push({id:uid(),date:mdate.value,cat:cat.value,other:other.value.trim(),amount:n,note:mnote.value.trim(),inc:a==='earn'})}
+ if(a==='xadd'){addBoxes(day(),5)}
+ if(a==='xdel'){if(!confirm('Delete this task?'))return;const d=day();d.extra=d.extra.filter(i=>i.id!==x)}
  if(a==='tab'){tab=x;return render(true)}
  if(a==='edit')return openForm(x,y);
  if(a==='cal')return toCalendar(db.exams.find(e=>e.id===x));
@@ -139,11 +197,12 @@ document.onclick=ev=>{
  save();render();
 };
 document.oninput=ev=>{const t=ev.target;
- if(t.dataset.note!==undefined){day().note=t.value;save()}
+ if(t.dataset.x){day().extra.find(x=>x.id===t.dataset.x).text=t.value;save()}
+ if(t.dataset.n){day().notes[t.dataset.n]=t.value;save()}
  if(t.dataset.s){const [id,k]=t.dataset.s.split(':');db.subjects.find(s=>s.id===id)[k]=t.value;save()}};
-document.onchange=ev=>{const h=ev.target.dataset.h;if(h){day().done[h]=ev.target.checked;save();render()}};
+document.onchange=ev=>{if(ev.target.id==='cat')other.hidden=ev.target.value!=='Other';const h=ev.target.dataset.h;if(h){day().done[h]=ev.target.checked;save();render()}};
 // Cập nhật khi mở lại app và mỗi phút (không vẽ lại lúc đang gõ)
-const refresh=()=>{if(!dlg.open&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName))render()};
+const refresh=()=>{if(!dlg.open&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&!window.amt?.value)render()};
 document.onvisibilitychange=refresh;setInterval(refresh,60000);
 render();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
