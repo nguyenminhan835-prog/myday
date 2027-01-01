@@ -35,7 +35,8 @@ let db=def(),tab='Today';
 try{db={...db,...JSON.parse(localStorage.getItem(KEY))}}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert('Could not save. Export a backup now.')}};
 // Ngày theo giờ máy: sang ngày mới là checklist tự trống, ngày cũ vẫn còn
-const today=()=>new Date().toLocaleDateString('en-CA');
+// Tự ghép YYYY-MM-DD, không phụ thuộc định dạng ngày của máy
+const today=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())};
 const day=()=>db.days[today()]||(db.days[today()]={done:{},note:''});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const left=d=>Math.round((new Date(d+'T00:00')-new Date(today()+'T00:00'))/864e5);
