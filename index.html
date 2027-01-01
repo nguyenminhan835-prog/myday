@@ -168,7 +168,11 @@ function merge(src){
  for(const [k,v] of Object.entries(src.days||{}))if(!db.days[k])db.days[k]={done:v.done||{},note:v.note||'',extra:v.extra||[],notes:v.notes||{}};
 }
 file.onchange=async()=>{const before=JSON.stringify(db);
- try{merge(JSON.parse(await file.files[0].text()));save();alert('Imported.')}
+ try{const src=JSON.parse(await file.files[0].text());
+  if(['routine','habits','exams','subjects'].every(k=>Array.isArray(src[k]))&&src.days){
+   if(!confirm('Replace all data in this app with the backup?'))return void(file.value='');
+   db={...def(),...src};render()}else merge(src);
+  save();alert('Imported.')}
  catch(e){db=JSON.parse(before);alert('This file is not valid. Nothing was changed.')}
  file.value='';render()};
 
