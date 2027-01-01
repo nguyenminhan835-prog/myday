@@ -1,0 +1,149 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MyDay</title><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#ecffb6">
+<style>
+:root{--bg:#ecffb6;--hi:#d6fb00;--ink:#00545f}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 ui-rounded,-apple-system,sans-serif;padding:calc(env(safe-area-inset-top) + 12px) 14px 100px;max-width:520px;margin:auto}
+h1{font-size:34px;margin:4px 0 12px}h2{font-size:19px;margin:22px 0 8px}
+.card{background:#fff;border-radius:16px;padding:12px 14px;margin:8px 0}
+.dark{background:var(--ink);color:#fff}.alert{background:var(--hi);color:var(--ink);border:3px solid var(--ink)}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.grow{flex:1;min-width:0}
+button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:8px 12px;background:var(--hi);color:var(--ink);transition:transform .15s}
+button:active{transform:scale(.92)}.ghost{background:transparent;color:inherit;text-decoration:underline;padding:6px}
+.now{background:var(--hi)}.now b:before{content:"● ";animation:blink 1.6s infinite}
+input,textarea{font:inherit;width:100%;padding:9px;border:2px solid var(--ink);border-radius:10px;background:#fff;color:var(--ink)}
+input[type=checkbox]{width:24px;height:24px;accent-color:var(--ink)}input:checked{animation:pop .3s}
+input:checked+span{text-decoration:line-through;opacity:.6}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--ink);padding:8px 8px calc(env(safe-area-inset-bottom) + 8px)}
+nav button{flex:1;background:none;color:#fff}nav .on{background:var(--hi);color:var(--ink)}
+main.slide{animation:slide .25s}.on{animation:pop .25s}
+dialog{border:3px solid var(--ink);border-radius:16px;width:90%;color:var(--ink)}dialog label{display:block;margin:8px 0}
+@keyframes pop{50%{transform:scale(1.2)}}@keyframes slide{from{opacity:0;transform:translateX(16px)}}@keyframes blink{50%{opacity:.2}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<h1 id="title"></h1><main id="app"></main><nav id="nav"></nav>
+<dialog id="dlg"><form method="dialog" id="form"></form></dialog>
+<input type="file" id="file" accept=".json,application/json" hidden>
+<script>
+// ===== Dữ liệu: lưu toàn bộ trong localStorage =====
+const KEY='myday';
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const def=()=>({routine:[['09:30','Cook'],['12:00','Leave home'],['12:45','Class (until 6:00 PM)'],['19:30','Teaching (until 9:00/9:30 PM)'],['21:30','Dinner & shower']].map(([time,title])=>({id:uid(),time,title})),
+habits:['English Listening','Read Substack Blog','15m Speaking w/ Gemini'].map((name,i)=>({id:'h'+i,name})),days:{},exams:[],subjects:[]});
+let db=def(),tab='Today';
+try{db={...db,...JSON.parse(localStorage.getItem(KEY))}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert('Could not save. Export a backup now.')}};
+// Ngày theo giờ máy: sang ngày mới là checklist tự trống, ngày cũ vẫn còn
+const today=()=>new Date().toLocaleDateString('en-CA');
+const day=()=>db.days[today()]||(db.days[today()]={done:{},note:''});
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const left=d=>Math.round((new Date(d+'T00:00')-new Date(today()+'T00:00'))/864e5);
+const btn=(label,act,cls='')=>`<button class="${cls}" data-a="${act}">${label}</button>`;
+const edit=(list,id)=>btn('Edit',`edit:${list}:${id}`,'ghost')+btn('Delete',`del:${list}:${id}`,'ghost');
+const STATUS={full:'Full Class',left:'Signed In & Left (Pickleball)',skip:'Skipped'};
+// Các ô nhập của từng loại
+const FIELDS={routine:[['time','time'],['title','text']],habits:[['name','text']],
+exams:[['name','text'],['date','date'],['time','time'],['room','text']],subjects:[['name','text'],['schedule','text']]};
+
+// ===== Vẽ giao diện =====
+function banner(){ // băng rôn đếm ngược, đổi màu khi còn <= 5 ngày
+ const e=db.exams.filter(x=>left(x.date)>=0).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))[0];
+ if(!e)return '<div class="card dark">No upcoming exams. Add one in the Exams tab.</div>';
+ const n=left(e.date);
+ return `<div class="card ${n<=5?'alert':'dark'}"><b style="font-size:28px">${n?n+(n>1?' days':' day'):'Today'}</b><br>${n<=5?'Exam soon: ':''}${esc(e.name)}, ${esc(e.date)} ${esc(e.time)}</div>`;
+}
+const VIEWS={
+Today(){
+ const d=day(),now=new Date().toTimeString().slice(0,5),r=[...db.routine].sort((a,b)=>a.time.localeCompare(b.time));
+ const cur=r.filter(x=>x.time<=now).pop();
+ const all=db.habits.length&&db.habits.every(h=>d.done[h.id]);
+ const past=Object.keys(db.days).filter(k=>k<today()).sort().reverse().slice(0,14);
+ return banner()+'<h2>Daily routine</h2>'+r.map(x=>`<div class="card row ${x===cur?'now':''}"><b>${esc(x.time)}</b><span class="grow">${esc(x.title)}</span>${edit('routine',x.id)}</div>`).join('')+btn('Add activity','edit:routine:')
+ +'<h2>Evening checklist</h2>'+db.habits.map(h=>`<div class="card row"><label class="row grow"><input type="checkbox" data-h="${esc(h.id)}" ${d.done[h.id]?'checked':''}><span>${esc(h.name)}</span></label>${edit('habits',h.id)}</div>`).join('')
+ +(all?'<div class="card alert on">🎉 All done. Great work today!</div>':'')+btn('Add item','edit:habits:')
+ +`<p><input data-note placeholder="Other things to do today" value="${esc(d.note)}"></p>`
+ +'<h2>History</h2>'+(past.map(k=>`<div class="card">${k}: ${db.habits.filter(h=>db.days[k].done[h.id]).length}/${db.habits.length} done ${esc(db.days[k].note)}</div>`).join('')||'<p>Past days will show here.</p>');
+},
+Exams(){
+ return banner()+[...db.exams].sort((a,b)=>a.date.localeCompare(b.date)).map(e=>`<div class="card"><b>${esc(e.name)}</b><br>${esc(e.date)} ${esc(e.time)} ${esc(e.room)}<div class="row">${btn('Add to Calendar','cal:'+esc(e.id))}${edit('exams',e.id)}</div></div>`).join('')+'<p>'+btn('Add exam','edit:exams:')+'</p>';
+},
+Classes(){
+ return db.subjects.map(s=>{const v=Object.values(s.att||{}),c=k=>v.filter(x=>x===k).length,id=esc(s.id);
+ return `<div class="card"><div class="row"><b class="grow">${esc(s.name)}</b>${edit('subjects',s.id)}</div>${esc(s.schedule)}
+ <p>Lesson notes<textarea data-s="${id}:notes">${esc(s.notes)}</textarea>Homework<textarea data-s="${id}:homework">${esc(s.homework)}</textarea></p>
+ Attendance for <input type="date" id="d-${id}" value="${today()}"><div class="row">${Object.entries(STATUS).map(([k,l])=>btn(l,`att:${id}:${k}`,s.att?.[today()]===k?'on':'ghost')).join('')}</div>
+ <p>Full: <b>${c('full')}</b>, left early: <b>${c('left')}</b>, skipped: <b>${c('skip')}</b></p>
+ ${Object.keys(s.att||{}).sort().reverse().map(k=>`<div class="row">${esc(k)}: ${STATUS[s.att[k]]||''} ${btn('Remove',`unatt:${id}:${esc(k)}`,'ghost')}</div>`).join('')}</div>`}).join('')+btn('Add subject','edit:subjects:');
+},
+Data(){
+ return `<div class="card">Your data stays on this phone. Export a backup often.</div><p class="row">${btn('Export Backup','export')}${btn('Import JSON','import')}${btn('Copy JSON Template','template')}</p>`;
+}};
+function render(anim){
+ title.textContent=tab;app.innerHTML=VIEWS[tab]();
+ app.className='';if(anim){void app.offsetWidth;app.className='slide'}
+ nav.innerHTML=Object.keys(VIEWS).map(t=>btn(t,'tab:'+t,t===tab?'on':'')).join('');
+}
+
+// ===== Thêm / sửa =====
+function openForm(list,id){
+ const item=db[list].find(x=>x.id===id)||{};
+ form.innerHTML=FIELDS[list].map(([k,t])=>`<label>${k[0].toUpperCase()+k.slice(1)}<input name="${k}" type="${t}" value="${esc(item[k])}" ${['room','schedule'].includes(k)?'':'required'}></label>`).join('')+'<button>Save</button> <button type="button" class="ghost" onclick="dlg.close()">Cancel</button>';
+ form.onsubmit=()=>{const v=Object.fromEntries(new FormData(form));
+  if(item.id)Object.assign(item,v);else db[list].push({id:uid(),...v});save();render()};
+ dlg.showModal();
+}
+// ===== Lịch iPhone: tạo file .ics, nhắc trước 5 ngày, 1 ngày, 2 giờ =====
+function toCalendar(e){
+ const t=s=>String(s||'').replace(/([\\;,])/g,'\\$1').replace(/\n/g,'\\n');
+ const start=e.date.replace(/-/g,'')+'T'+e.time.replace(':','')+'00';
+ const alarm=x=>['BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Exam reminder','TRIGGER:'+x,'END:VALARM'];
+ const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//MyDay//EN','BEGIN:VEVENT','UID:'+e.id+'@myday','DTSTAMP:'+new Date().toISOString().replace(/[-:]|\.\d+/g,''),'DTSTART:'+start,'DURATION:PT2H','SUMMARY:'+t('Exam: '+e.name),'LOCATION:'+t(e.room),...alarm('-P5D'),...alarm('-P1D'),...alarm('-PT2H'),'END:VEVENT','END:VCALENDAR'].join('\r\n');
+ download('exam.ics',ics,'text/calendar');
+}
+function download(name,text,type){
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.append(a);a.click();a.remove();
+}
+// ===== Nạp JSON: gộp thêm, không xóa dữ liệu cũ (trùng tên thì cập nhật) =====
+function merge(src){
+ const keys={routine:['time','title'],habits:['name'],exams:['name','date'],subjects:['name']};
+ for(const [list,k] of Object.entries(keys))for(const n of src[list]||[]){
+  if(!k.every(f=>typeof n[f]==='string'&&n[f]))throw Error(list);
+  const old=db[list].find(o=>k.every(f=>o[f]===n[f]));
+  const {id,att,...rest}=n;
+  if(old){Object.assign(old,rest);if(att)old.att={...old.att,...att}}
+  else db[list].push({time:'08:00',...rest,id:uid(),att:att||{}});
+ }
+ for(const [k,v] of Object.entries(src.days||{}))if(!db.days[k])db.days[k]={done:v.done||{},note:v.note||''};
+}
+file.onchange=async()=>{const before=JSON.stringify(db);
+ try{merge(JSON.parse(await file.files[0].text()));save();alert('Imported.')}
+ catch(e){db=JSON.parse(before);alert('This file is not valid. Nothing was changed.')}
+ file.value='';render()};
+
+// ===== Xử lý bấm nút =====
+document.onclick=ev=>{
+ const b=ev.target.closest('[data-a]');if(!b)return;
+ const [a,x,y]=b.dataset.a.split(':');
+ if(a==='tab'){tab=x;return render(true)}
+ if(a==='edit')return openForm(x,y);
+ if(a==='cal')return toCalendar(db.exams.find(e=>e.id===x));
+ if(a==='export')return download('myday-backup.json',JSON.stringify(db,null,2),'application/json');
+ if(a==='import')return file.click();
+ if(a==='template'){const s=JSON.stringify({subjects:[{name:'Subject name',schedule:'Mon 12:45'}],exams:[{name:'Subject name',date:'2027-01-20',time:'08:00',room:'A101'}]},null,2);
+  return navigator.clipboard.writeText(s).then(()=>alert('Template copied.'),()=>prompt('Copy this:',s))}
+ if(a==='del'){if(!confirm('Delete this item?'))return;db[x]=db[x].filter(i=>i.id!==y)}
+ if(a==='att'){const s=db.subjects.find(i=>i.id===x),d=document.getElementById('d-'+x).value;if(!d)return;(s.att||(s.att={}))[d]=y}
+ if(a==='unatt')delete db.subjects.find(i=>i.id===x).att[y];
+ save();render();
+};
+document.oninput=ev=>{const t=ev.target;
+ if(t.dataset.note!==undefined){day().note=t.value;save()}
+ if(t.dataset.s){const [id,k]=t.dataset.s.split(':');db.subjects.find(s=>s.id===id)[k]=t.value;save()}};
+document.onchange=ev=>{const h=ev.target.dataset.h;if(h){day().done[h]=ev.target.checked;save();render()}};
+// Cập nhật khi mở lại app và mỗi phút (không vẽ lại lúc đang gõ)
+const refresh=()=>{if(!dlg.open&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName))render()};
+document.onvisibilitychange=refresh;setInterval(refresh,60000);
+render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script></body></html>
